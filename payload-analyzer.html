@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Payload Analyzer v2 — Pipeline Debugger</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0a0c0f;--bg2:#111318;--bg3:#181b22;--bg4:#1e2229;--bg5:#252a34;
+  --border:rgba(255,255,255,0.06);--border2:rgba(255,255,255,0.10);--border3:rgba(255,255,255,0.16);
+  --text:#e8eaf0;--text2:#8b909e;--text3:#555b6a;
+  --accent:#4f8ef7;--accent-dim:rgba(79,142,247,0.12);
+  --green:#3ecf8e;--green-bg:rgba(62,207,142,0.08);--green-border:rgba(62,207,142,0.22);
+  --red:#f75f5f;--red-bg:rgba(247,95,95,0.08);--red-border:rgba(247,95,95,0.22);
+  --amber:#f5a623;--amber-bg:rgba(245,166,35,0.08);--amber-border:rgba(245,166,35,0.22);
+  --purple:#a78bfa;--purple-bg:rgba(167,139,250,0.08);--purple-border:rgba(167,139,250,0.22);
+  --teal:#2dd4bf;--teal-bg:rgba(45,212,191,0.08);--teal-border:rgba(45,212,191,0.22);
+  --mono:'JetBrains Mono',monospace;--sans:'Syne',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:var(--mono);min-height:100vh;line-height:1.6;-webkit-font-smoothing:antialiased;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(255,255,255,0.013) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.013) 1px,transparent 1px);background-size:44px 44px;pointer-events:none;z-index:0;}
+body::after{content:'';position:fixed;top:-180px;left:50%;transform:translateX(-50%);width:700px;height:400px;background:radial-gradient(ellipse,rgba(79,142,247,0.10) 0%,transparent 70%);pointer-events:none;z-index:0;}
+
+.page{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:0 24px 80px;}
+
+/* HEADER */
+header{display:flex;align-items:center;justify-content:space-between;padding:26px 0 32px;border-bottom:1px solid var(--border);margin-bottom:32px;}
+.logo{display:flex;align-items:center;gap:14px;}
+.logo-icon{width:36px;height:36px;background:linear-gradient(135deg,#4f8ef7,#7c3aed);border-radius:8px;display:flex;align-items:center;justify-content:center;}
+.logo-icon svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.logo-text{font-family:var(--sans);font-size:18px;font-weight:700;letter-spacing:-0.02em;}
+.logo-text span{color:var(--accent);}
+.version-badge{font-size:10px;font-weight:600;color:var(--accent);background:var(--accent-dim);border:1px solid var(--border2);padding:4px 10px;border-radius:20px;letter-spacing:0.06em;text-transform:uppercase;font-family:var(--sans);}
+
+/* MODE SWITCHER */
+.mode-bar{display:flex;gap:0;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:4px;margin-bottom:24px;width:fit-content;}
+.mode-btn{font-family:var(--sans);font-size:12px;font-weight:600;padding:8px 18px;border-radius:7px;cursor:pointer;border:none;background:transparent;color:var(--text3);transition:all 0.15s;letter-spacing:0.02em;}
+.mode-btn.active{background:var(--bg5);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,0.4);}
+
+/* LAYOUT */
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;}
+@media(max-width:960px){.layout{grid-template-columns:1fr;}}
+
+/* PANELS */
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:14px;overflow:hidden;}
+.panel-hdr{display:flex;align-items:center;justify-content:space-between;padding:13px 18px;border-bottom:1px solid var(--border);background:var(--bg3);}
+.panel-title{font-family:var(--sans);font-size:11px;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;color:var(--text3);}
+
+/* TEXTAREA */
+textarea{width:100%;background:transparent;border:none;outline:none;resize:none;padding:16px 18px;font-family:var(--mono);font-size:12px;color:var(--text);line-height:1.75;caret-color:var(--accent);}
+textarea::placeholder{color:var(--text3);}
+.payload-ta{height:220px;}
+.log-ta{height:180px;}
+
+/* DIVIDER */
+.input-divider{display:flex;align-items:center;gap:10px;padding:0 18px;margin:0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--bg3);}
+.divider-label{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.07em;font-family:var(--sans);white-space:nowrap;padding:10px 0;}
+.divider-toggle{display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text3);font-size:11px;font-family:var(--sans);padding:8px 0;margin-left:auto;}
+.toggle-switch{width:28px;height:16px;background:var(--bg5);border:1px solid var(--border2);border-radius:8px;position:relative;transition:background 0.2s;}
+.toggle-switch.on{background:var(--accent);}
+.toggle-knob{position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:transform 0.2s;}
+.toggle-switch.on .toggle-knob{transform:translateX(12px);}
+
+/* SAMPLES */
+.samples-row{display:flex;gap:6px;padding:10px 18px;border-top:1px solid var(--border);flex-wrap:wrap;background:var(--bg3);}
+.sample-label{font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;align-self:center;margin-right:2px;font-family:var(--sans);}
+
+/* BUTTONS */
+.btn{font-family:var(--mono);font-size:11px;font-weight:500;padding:6px 13px;border-radius:6px;cursor:pointer;border:1px solid var(--border2);background:var(--bg4);color:var(--text2);transition:all 0.15s;letter-spacing:0.02em;}
+.btn:hover{border-color:var(--border3);color:var(--text);background:var(--bg3);}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;font-size:12px;padding:10px 26px;font-family:var(--sans);}
+.btn-primary:hover{background:#3d7ef0;transform:translateY(-1px);box-shadow:0 4px 20px rgba(79,142,247,0.3);}
+.btn-danger{border-color:var(--red-border);color:var(--red);background:var(--red-bg);}
+.btn-danger:hover{background:rgba(247,95,95,0.15);}
+.cta-row{display:flex;align-items:center;gap:10px;padding:14px 18px;border-top:1px solid var(--border);}
+.kbd{display:inline-block;font-size:10px;padding:2px 6px;background:var(--bg3);border:1px solid var(--border2);border-radius:4px;color:var(--text3);}
+
+/* OUTPUT */
+.output-panel{background:var(--bg2);border:1px solid var(--border);border-radius:14px;overflow:hidden;min-height:420px;}
+.placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;height:380px;gap:14px;color:var(--text3);}
+.placeholder-icon{width:52px;height:52px;border-radius:12px;background:var(--bg3);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;}
+.placeholder-icon svg{width:24px;height:24px;stroke:var(--text3);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;}
+.placeholder p{font-size:12px;color:var(--text3);text-align:center;}
+
+/* TABS */
+.tab-bar{display:flex;border-bottom:1px solid var(--border);background:var(--bg3);overflow-x:auto;}
+.tab{font-family:var(--sans);font-size:11px;font-weight:600;padding:12px 16px;cursor:pointer;border:none;background:transparent;color:var(--text3);border-bottom:2px solid transparent;transition:all 0.15s;white-space:nowrap;letter-spacing:0.02em;}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+.tab:hover:not(.active){color:var(--text2);}
+.tab-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;border-radius:9px;font-size:10px;font-weight:700;margin-left:5px;background:var(--red-bg);color:var(--red);border:1px solid var(--red-border);}
+.tab-badge.warn{background:var(--amber-bg);color:var(--amber);border-color:var(--amber-border);}
+.tab-badge.ok{background:var(--green-bg);color:var(--green);border-color:var(--green-border);}
+.tab-content{display:none;padding:18px;}
+.tab-content.active{display:block;}
+
+/* PIPELINE DIAGRAM */
+.pipeline-wrap{padding:18px;}
+.pipeline-title{font-family:var(--sans);font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:16px;}
+.pipeline{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding-bottom:8px;}
+.pipeline-stage{display:flex;flex-direction:column;align-items:center;position:relative;flex:1;min-width:90px;}
+.stage-box{width:80px;height:72px;border-radius:10px;border:1px solid var(--border2);background:var(--bg3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;position:relative;transition:all 0.2s;cursor:default;}
+.stage-box.active-stage{border-color:var(--amber-border);background:var(--amber-bg);box-shadow:0 0 0 2px var(--amber-border);}
+.stage-box.error-stage{border-color:var(--red-border);background:var(--red-bg);box-shadow:0 0 0 2px var(--red-border);}
+.stage-box.ok-stage{border-color:var(--green-border);background:var(--green-bg);}
+.stage-box.unknown-stage{border-color:var(--border);background:var(--bg3);opacity:0.5;}
+.stage-icon{font-size:18px;line-height:1;}
+.stage-label{font-size:9px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.05em;text-align:center;font-family:var(--sans);line-height:1.2;}
+.stage-box.error-stage .stage-label{color:var(--red);}
+.stage-box.active-stage .stage-label{color:var(--amber);}
+.stage-box.ok-stage .stage-label{color:var(--green);}
+.stage-status{position:absolute;top:-7px;right:-7px;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;border:1px solid var(--bg2);}
+.stage-status.err{background:var(--red);color:#fff;}
+.stage-status.ok{background:var(--green);color:#fff;}
+.stage-status.warn{background:var(--amber);color:#000;}
+.stage-status.skip{background:var(--bg5);color:var(--text3);}
+.pipeline-arrow{display:flex;align-items:center;justify-content:center;width:28px;flex-shrink:0;color:var(--text3);font-size:14px;align-self:center;margin-top:-10px;}
+.stage-sublabel{font-size:9px;color:var(--text3);margin-top:6px;text-align:center;max-width:90px;line-height:1.3;font-family:var(--sans);}
+
+/* FAILURE PINPOINT */
+.failure-pinpoint{background:linear-gradient(135deg,var(--red-bg),rgba(247,95,95,0.04));border:1px solid var(--red-border);border-radius:12px;padding:16px 18px;margin-bottom:14px;animation:slideIn 0.25s ease;}
+.failure-pinpoint-hdr{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.pin-dot{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px var(--red-bg);flex-shrink:0;animation:pulse 2s infinite;}
+.pin-title{font-family:var(--sans);font-size:15px;font-weight:700;color:var(--text);}
+.pin-stage-badge{font-size:10px;font-weight:700;background:var(--red-border);color:var(--red);padding:3px 9px;border-radius:5px;font-family:var(--mono);}
+.pin-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
+@media(max-width:600px){.pin-grid{grid-template-columns:1fr;}}
+.pin-cell{background:rgba(0,0,0,0.25);border-radius:8px;padding:10px 12px;}
+.pin-cell-label{font-size:10px;color:var(--text3);font-family:var(--sans);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;}
+.pin-cell-val{font-size:12px;color:var(--text);line-height:1.5;}
+.pin-cell-val.red{color:var(--red);}
+.pin-cell-val.amber{color:var(--amber);}
+
+/* ERROR CARDS */
+.error-card{background:var(--red-bg);border:1px solid var(--red-border);border-radius:10px;padding:14px 16px;margin-bottom:10px;animation:slideIn 0.2s ease;}
+.warn-card{background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:10px;padding:14px 16px;margin-bottom:10px;animation:slideIn 0.2s ease;}
+.info-card{background:var(--teal-bg);border:1px solid var(--teal-border);border-radius:10px;padding:14px 16px;margin-bottom:10px;}
+@keyframes slideIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(247,95,95,0.5);}70%{box-shadow:0 0 0 8px rgba(247,95,95,0);}100%{box-shadow:0 0 0 0 rgba(247,95,95,0);}}
+.card-top{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;}
+.code-badge{font-family:var(--mono);font-size:11px;font-weight:600;padding:3px 9px;border-radius:5px;flex-shrink:0;}
+.code-badge.err{background:var(--red-border);color:var(--red);}
+.code-badge.warn{background:var(--amber-border);color:var(--amber);}
+.code-badge.info{background:var(--teal-border);color:var(--teal);}
+.card-title{font-family:var(--sans);font-size:14px;font-weight:600;color:var(--text);flex:1;}
+.path-tag{font-family:var(--mono);font-size:10px;color:var(--text3);background:var(--bg3);border:1px solid var(--border);padding:2px 8px;border-radius:4px;}
+.stage-tag{font-family:var(--sans);font-size:10px;font-weight:600;padding:2px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:0.04em;}
+.stage-tag.err{background:var(--red-bg);color:var(--red);border:1px solid var(--red-border);}
+.stage-tag.warn{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border);}
+.card-msg{font-size:12px;color:var(--text2);margin-bottom:8px;line-height:1.65;}
+.card-msg strong{color:var(--text);font-weight:500;}
+.reason-box{font-size:12px;color:var(--text2);background:rgba(0,0,0,0.3);border-left:2px solid var(--red);padding:8px 12px;border-radius:0 6px 6px 0;margin-top:8px;line-height:1.65;}
+.reason-box.warn-box{border-left-color:var(--amber);}
+.fix-box{font-size:12px;color:var(--green);background:var(--green-bg);border:1px solid var(--green-border);padding:8px 12px;border-radius:6px;margin-top:8px;line-height:1.65;}
+.fix-box::before{content:'↗ Fix: ';font-weight:600;}
+
+/* JSON VIEW */
+.json-view{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:16px;font-family:var(--mono);font-size:12px;line-height:1.8;overflow-x:auto;white-space:pre-wrap;word-break:break-all;max-height:480px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border2) transparent;}
+.jk{color:#7aadff;}.js{color:#a3d977;}.jn{color:#4cd4a0;}.jb{color:#f5a623;}.jnull{color:#666;}.jerr{color:var(--red);font-weight:600;}
+
+/* LOG VIEW */
+.log-lines{background:var(--bg3);border:1px solid var(--border);border-radius:10px;overflow:hidden;max-height:420px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border2) transparent;}
+.log-line{display:flex;align-items:flex-start;gap:10px;padding:7px 14px;border-bottom:1px solid var(--border);font-size:11.5px;font-family:var(--mono);line-height:1.5;}
+.log-line:last-child{border-bottom:none;}
+.log-line.log-error{background:var(--red-bg);}
+.log-line.log-warn{background:var(--amber-bg);}
+.log-line.log-highlight{background:rgba(79,142,247,0.06);border-left:2px solid var(--accent);}
+.log-lnum{color:var(--text3);min-width:28px;text-align:right;flex-shrink:0;font-size:10px;padding-top:1px;}
+.log-level{min-width:42px;flex-shrink:0;font-size:10px;font-weight:600;padding-top:1px;}
+.log-level.ERROR{color:var(--red);}
+.log-level.WARN{color:var(--amber);}
+.log-level.INFO{color:var(--accent);}
+.log-level.DEBUG{color:var(--text3);}
+.log-text{flex:1;color:var(--text2);}
+.log-text .highlight-err{color:var(--red);font-weight:600;}
+.log-text .highlight-warn{color:var(--amber);font-weight:600;}
+.log-text .highlight-stage{color:var(--purple);font-weight:500;}
+.log-text .highlight-field{color:var(--teal);}
+
+/* META */
+.meta-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px;}
+@media(max-width:600px){.meta-grid{grid-template-columns:repeat(2,1fr);}}
+.meta-card{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px 14px;}
+.meta-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;font-family:var(--sans);font-weight:600;}
+.meta-val{font-size:16px;font-weight:600;color:var(--text);}
+.meta-val.ok{color:var(--green);}.meta-val.err{color:var(--red);}.meta-val.warn{color:var(--amber);}
+
+/* STEPS */
+.steps-list{display:flex;flex-direction:column;gap:8px;}
+.step-item{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;font-size:12px;color:var(--text2);}
+.step-num{width:20px;height:20px;border-radius:50%;background:var(--accent-dim);border:1px solid rgba(79,142,247,0.3);color:var(--accent);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+
+/* SUCCESS */
+.success-banner{display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--green-bg);border:1px solid var(--green-border);border-radius:10px;font-size:13px;color:var(--green);font-family:var(--sans);font-weight:500;}
+.dot-pulse{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse-green 2s infinite;}
+@keyframes pulse-green{0%{box-shadow:0 0 0 0 rgba(62,207,142,0.5);}70%{box-shadow:0 0 0 8px rgba(62,207,142,0);}100%{box-shadow:0 0 0 0 rgba(62,207,142,0);}}
+
+/* SECTION HDR */
+.section-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.section-hdr-title{font-family:var(--sans);font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;}
+
+/* COPY */
+.copy-btn{font-family:var(--mono);font-size:10px;padding:4px 10px;border-radius:5px;cursor:pointer;border:1px solid var(--border2);background:var(--bg4);color:var(--text3);transition:all 0.15s;}
+.copy-btn:hover{color:var(--text);border-color:var(--border3);}
+.copy-btn.copied{color:var(--green);border-color:var(--green-border);background:var(--green-bg);}
+
+/* SPINNER */
+.analyzing{display:flex;align-items:center;gap:12px;padding:24px;color:var(--text2);font-size:13px;}
+.spinner{width:18px;height:18px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin 0.7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* PARSE ERR */
+.parse-error{background:var(--red-bg);border:1px solid var(--red-border);border-radius:10px;padding:16px;font-size:12px;color:var(--red);line-height:1.7;}
+.parse-error-title{font-family:var(--sans);font-size:14px;font-weight:600;color:var(--text);margin-bottom:8px;}
+
+/* FOOTER */
+footer{margin-top:56px;padding-top:22px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--text3);}
+
+/* SCROLLBAR */
+*{scrollbar-width:thin;scrollbar-color:var(--border2) transparent;}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+    </div>
+    <div class="logo-text">Payload<span>Analyzer</span></div>
+  </div>
+  <div class="version-badge">v2 · Pipeline Debugger</div>
+</header>
+
+<!-- MODE SWITCHER -->
+<div class="mode-bar">
+  <button class="mode-btn active" onclick="setMode('payload')" id="mode-payload">Payload only</button>
+  <button class="mode-btn" onclick="setMode('both')" id="mode-both">Payload + Logs</button>
+  <button class="mode-btn" onclick="setMode('log')" id="mode-log">Logs only</button>
+</div>
+
+<div class="layout">
+
+  <!-- LEFT INPUT -->
+  <div style="display:flex;flex-direction:column;gap:0;">
+    <div class="panel">
+      <div class="panel-hdr">
+        <div class="panel-title">Input</div>
+        <button class="btn btn-danger" onclick="clearAll()">Clear</button>
+      </div>
+
+      <!-- PAYLOAD -->
+      <div id="payload-section">
+        <div style="padding:8px 18px 0;border-bottom:0.5px solid var(--border);">
+          <div style="font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.07em;font-family:var(--sans);padding:6px 0;">Payload <span style="color:var(--text3);font-weight:400;">(JSON / escaped)</span></div>
+        </div>
+        <textarea class="payload-ta" id="payloadInput" placeholder='Paste escaped or raw JSON payload here...&#10;&#10;Supports: escaped strings, raw JSON, double-encoded, URL-encoded'></textarea>
+      </div>
+
+      <!-- LOG SECTION -->
+      <div id="log-section" style="display:none;">
+        <div class="input-divider">
+          <div class="divider-label">Integration logs</div>
+          <div class="divider-toggle" id="logToggle" style="display:none"></div>
+        </div>
+        <textarea class="log-ta" id="logInput" placeholder='Paste integration logs here — any format works:&#10;&#10;2024-03-15 10:05:12 ERROR [MappingStep] Field &quot;account.phone&quot; failed validation&#10;{"level":"error","stage":"transformer","message":"Required field missing","field":"email"}&#10;at com.integration.FieldMapper.validate(FieldMapper.java:142)&#10;java.lang.NullPointerException: Cannot read field &quot;billingZip&quot;'></textarea>
+      </div>
+
+      <!-- SAMPLES -->
+      <div class="samples-row">
+        <span class="sample-label">Samples →</span>
+        <button class="btn" onclick="loadSample('http503')">HTTP 503</button>
+        <button class="btn" onclick="loadSample('integration')">Integration</button>
+        <button class="btn" onclick="loadSample('auth')">Auth fail</button>
+        <button class="btn" onclick="loadSample('withlog')">Payload + log</button>
+        <button class="btn" onclick="loadSample('jsonlog')">JSON logs</button>
+      </div>
+
+      <div class="cta-row">
+        <button class="btn btn-primary" onclick="analyze()">Analyze</button>
+        <span style="font-size:11px;color:var(--text3);"><span class="kbd">Ctrl</span>+<span class="kbd">Enter</span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT OUTPUT -->
+  <div class="output-panel" id="outputPanel">
+    <div class="placeholder" id="placeholderState">
+      <div class="placeholder-icon">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      </div>
+      <p>Paste a payload or logs and click <strong style="color:var(--text2)">Analyze</strong></p>
+      <p>Pinpoints the exact pipeline stage where the failure occurred</p>
+    </div>
+    <div id="outputContent" style="display:none;"></div>
+  </div>
+
+</div>
+
+<footer>
+  <span>Integration Payload Analyzer v2 — Pipeline Debugger</span>
+  <span>HTTP · OAuth · Integration faults · Stack traces · JSON logs</span>
+</footer>
+</div>
+
+<script>
+// ─── SAMPLES ───────────────────────────────────────────────────────────────
+const SAMPLES = {
+  http503: {
+    payload: `"{\\\"timestamp\\\":\\\"2024-03-15T08:22:31.445Z\\\",\\\"status\\\":503,\\\"error\\\":\\\"Service Unavailable\\\",\\\"message\\\":\\\"Upstream service timeout after 30000ms\\\",\\\"path\\\":\\\"/api/v2/orders/sync\\\",\\\"traceId\\\":\\\"7f3a9c1b-2d4e-4f8a-b6c9-1e5d3f7a0b2e\\\",\\\"details\\\":{\\\"retryAfter\\\":60,\\\"failedService\\\":\\\"inventory-service\\\",\\\"attemptCount\\\":3}}"`,
+    log: ''
+  },
+  integration: {
+    payload: `{"code":"INTEGRATION_FAILURE","httpStatus":422,"timestamp":"2024-03-15T10:05:12.000Z","source":"salesforce-connector","target":"crm-api","errors":[{"field":"account.billingAddress","errorCode":"REQUIRED_FIELD_MISSING","message":"Billing address is required for account creation"},{"field":"account.phone","errorCode":"INVALID_FORMAT","message":"Phone number must match E.164 format"}],"requestId":"req_9X2mK8pLqR4","correlationId":"corr_Zv7nJ3wDfT1"}`,
+    log: ''
+  },
+  auth: {
+    payload: `{"error":"unauthorized","error_description":"The access token expired","error_codes":[700082,50076],"timestamp":"2024-03-15 09:14:22Z","trace_id":"d4c8a3e2-9b1f-4e7c-a5d8-2f6b0e1c3a9d","suberror":"bad_token","hint":"Refresh the token or re-authenticate the user"}`,
+    log: ''
+  },
+  withlog: {
+    payload: `{"code":"INTEGRATION_FAILURE","httpStatus":422,"source":"erp-connector","target":"billing-api","errors":[{"field":"invoice.lineItems[2].unitPrice","errorCode":"INVALID_FORMAT","message":"unitPrice must be a positive decimal"},{"field":"customer.taxId","errorCode":"REQUIRED_FIELD_MISSING","message":"taxId is required for EU customers"}],"requestId":"req_BX91mR","correlationId":"corr_7Yk3pZ"}`,
+    log: `2024-03-15 10:05:09.112 INFO  [AuthStep] OAuth token validated successfully. Expires in 3540s
+2024-03-15 10:05:09.234 INFO  [ConnectionStep] Connected to billing-api endpoint: https://api.billing.internal/v3
+2024-03-15 10:05:09.891 INFO  [ExtractStep] Extracted 1 invoice record from ERP source (recordId=INV-2024-9921)
+2024-03-15 10:05:10.104 INFO  [TransformStep] Starting field mapping for invoice record INV-2024-9921
+2024-03-15 10:05:10.108 WARN  [TransformStep] Field "invoice.lineItems[2].unitPrice" value "-5.00" failed positive-decimal validation
+2024-03-15 10:05:10.109 ERROR [TransformStep] Field "customer.taxId" is null — required for EU billing accounts
+2024-03-15 10:05:10.110 ERROR [TransformStep] Transformation failed with 2 field errors. Aborting pipeline.
+2024-03-15 10:05:10.115 INFO  [LoadStep] Skipped — upstream stage failed
+2024-03-15 10:05:10.118 ERROR [Pipeline] Integration run FAILED at stage: TransformStep (requestId=req_BX91mR)`
+  },
+  jsonlog: {
+    payload: '',
+    log: `{"timestamp":"2024-03-15T11:30:01.000Z","level":"info","stage":"AuthStep","message":"Token validated","tokenExpiry":"2024-03-15T12:30:01Z"}
+{"timestamp":"2024-03-15T11:30:01.120Z","level":"info","stage":"ConnectionStep","message":"Target API connected","endpoint":"https://crm.api/v2/contacts"}
+{"timestamp":"2024-03-15T11:30:01.890Z","level":"info","stage":"ExtractStep","message":"Source record fetched","recordId":"CUST-88821","fields":12}
+{"timestamp":"2024-03-15T11:30:02.010Z","level":"warn","stage":"TransformStep","message":"Optional field missing","field":"contact.middleName","action":"skipped"}
+{"timestamp":"2024-03-15T11:30:02.015Z","level":"error","stage":"TransformStep","message":"Required field missing","field":"contact.email","errorCode":"REQUIRED_FIELD_MISSING"}
+{"timestamp":"2024-03-15T11:30:02.018Z","level":"error","stage":"TransformStep","message":"Invalid format","field":"contact.phone","errorCode":"INVALID_FORMAT","detail":"Expected E.164, got '9876543210'"}
+{"timestamp":"2024-03-15T11:30:02.022Z","level":"error","stage":"Pipeline","message":"Run failed","failedStage":"TransformStep","errorCount":2,"requestId":"req_CX77pQ","httpStatus":422}`
+  }
+};
+
+let currentMode = 'payload';
+let currentJSON = '';
+
+function setMode(mode) {
+  currentMode = mode;
+  ['payload','both','log'].forEach(m => document.getElementById('mode-'+m).classList.remove('active'));
+  document.getElementById('mode-'+mode).classList.add('active');
+  const payloadSec = document.getElementById('payload-section');
+  const logSec = document.getElementById('log-section');
+  if (mode === 'payload') { payloadSec.style.display=''; logSec.style.display='none'; }
+  else if (mode === 'both') { payloadSec.style.display=''; logSec.style.display=''; }
+  else { payloadSec.style.display='none'; logSec.style.display=''; }
+}
+
+function loadSample(key) {
+  const s = SAMPLES[key];
+  if (s.payload && s.log) {
+    setMode('both');
+    document.getElementById('payloadInput').value = s.payload;
+    document.getElementById('logInput').value = s.log;
+  } else if (s.log && !s.payload) {
+    setMode('log');
+    document.getElementById('logInput').value = s.log;
+  } else {
+    setMode('payload');
+    document.getElementById('payloadInput').value = s.payload;
+  }
+}
+
+function clearAll() {
+  document.getElementById('payloadInput').value = '';
+  document.getElementById('logInput').value = '';
+  document.getElementById('placeholderState').style.display = 'flex';
+  document.getElementById('outputContent').style.display = 'none';
+  document.getElementById('outputContent').innerHTML = '';
+}
+
+// ─── UNESCAPE ──────────────────────────────────────────────────────────────
+function unescapePayload(str) {
+  str = str.trim();
+  const steps = [];
+  let cur = str;
+  if ((cur.startsWith('"') && cur.endsWith('"')) || (cur.startsWith("'") && cur.endsWith("'"))) {
+    try {
+      const p = JSON.parse(cur);
+      if (typeof p === 'string') { steps.push({label:'Outer string wrapper removed',detail:'Double-encoded JSON detected — unwrapped outer quotes.'}); cur = p; }
+    } catch(e) { cur = cur.slice(1,-1); steps.push({label:'Outer quotes stripped',detail:'Removed surrounding quote characters.'}); }
+  }
+  const u1 = cur.replace(/\\"/g,'"').replace(/\\\\/g,'\\').replace(/\\n/g,'\n').replace(/\\t/g,'\t').replace(/\\r/g,'\r').replace(/\\u([0-9a-fA-F]{4})/g,(_,c)=>String.fromCharCode(parseInt(c,16)));
+  if (u1!==cur){steps.push({label:'Escape sequences resolved',detail:'Converted \\", \\\\, \\n, \\t, \\r, \\uXXXX to literal characters.'});cur=u1;}
+  const u2=cur.replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&apos;/g,"'");
+  if(u2!==cur){steps.push({label:'HTML entities decoded',detail:'Converted &amp;, &lt;, &gt;, &quot;, &#39;.'});cur=u2;}
+  try{const u3=decodeURIComponent(cur);if(u3!==cur){steps.push({label:'URL encoding decoded',detail:'Decoded %XX percent-encoded sequences.'});cur=u3;}}catch(e){}
+  if(steps.length===0)steps.push({label:'No unescaping needed',detail:'Payload passed through as-is.'});
+  return {final:cur,steps};
+}
+
+// ─── FLATTEN ───────────────────────────────────────────────────────────────
+function flattenObj(obj,prefix,result){
+  prefix=prefix||'';result=result||{};
+  if(typeof obj!=='object'||obj===null)return result;
+  for(const key of Object.keys(obj)){
+    const val=obj[key];const fk=prefix?prefix+'.'+key:key;
+    if(Array.isArray(val)){result[key]=val;result[fk]=val;}
+    else if(typeof val==='object'&&val!==null){flattenObj(val,fk,result);result[key]=val;result[fk]=val;}
+    else{result[key]=val;result[fk]=val;}
+  }
+  return result;
+}
+
+// ─── PIPELINE STAGES ───────────────────────────────────────────────────────
+const PIPELINE_STAGES = [
+  {id:'auth',    label:'Auth',       icon:'🔑', keywords:['auth','token','oauth','jwt','credential','unauthorized','401','403','bad_token','suberror']},
+  {id:'connect', label:'Connect',    icon:'🔌', keywords:['connect','connection','endpoint','host','dns','network','502','504','gateway','timeout','unreachable']},
+  {id:'extract', label:'Extract',    icon:'📤', keywords:['extract','source','read','fetch','query','pull','record','404','not found']},
+  {id:'transform',label:'Transform', icon:'⚙️',  keywords:['transform','mapping','map','field','format','convert','validate','validation','422','INVALID_FORMAT','REQUIRED_FIELD_MISSING','schema']},
+  {id:'load',    label:'Load',       icon:'📥', keywords:['load','insert','write','post','push','create','upsert','409','duplicate','conflict']},
+  {id:'notify',  label:'Notify',     icon:'📡', keywords:['notify','callback','webhook','event','publish','emit','500','503']}
+];
+
+function detectPipelineStage(issues, logLines, payloadStr) {
+  const combined = (issues.map(i=>i.code+' '+i.title+' '+i.reason).join(' ') + ' ' + logLines.join(' ') + ' ' + payloadStr).toLowerCase();
+  let best = null, bestScore = 0;
+  for (const stage of PIPELINE_STAGES) {
+    let score = 0;
+    for (const kw of stage.keywords) { if (combined.includes(kw.toLowerCase())) score++; }
+    if (score > bestScore) { bestScore = score; best = stage; }
+  }
+  return bestScore > 0 ? best : null;
+}
+
+// ─── ERROR KNOWLEDGE BASE ──────────────────────────────────────────────────
+const HTTP_CODES = {
+  400:{title:'Bad Request',stage:'transform',reason:'Malformed request syntax, invalid parameters, or missing required fields. The client must fix the request before retrying.',fix:'Validate all request parameters against the API schema. Check for missing required fields, wrong types, or invalid enum values.',cat:'error'},
+  401:{title:'Unauthorized',stage:'auth',reason:'Authentication credentials are missing, expired, or invalid. The server could not verify the caller\'s identity.',fix:'Refresh the OAuth access token or re-authenticate. Check token expiry and the Authorization header format.',cat:'error'},
+  403:{title:'Forbidden',stage:'auth',reason:'The caller is authenticated but lacks permission. The request was understood but refused.',fix:'Review API scopes, IAM roles, or OAuth consent. Ensure the account has the correct permissions on the target resource.',cat:'error'},
+  404:{title:'Not Found',stage:'extract',reason:'The requested resource does not exist at the given endpoint. The ID may be wrong or the resource was deleted.',fix:'Verify the resource ID and endpoint URL. Check if you are pointing to the correct environment (prod vs staging).',cat:'error'},
+  408:{title:'Request Timeout',stage:'connect',reason:'The server timed out waiting for the complete request from the client.',fix:'Increase client-side timeout. Check network latency. Consider reducing payload size or compressing large bodies.',cat:'error'},
+  409:{title:'Conflict',stage:'load',reason:'Duplicate record, optimistic locking failure, or concurrent modification attempt.',fix:'Check for duplicates before creating. Implement idempotency keys. Handle optimistic locking by fetching the latest version.',cat:'error'},
+  422:{title:'Unprocessable Entity',stage:'transform',reason:'Syntactically correct but semantically invalid — required fields missing, business validation failed, or formats are incorrect.',fix:'Audit all field values against the API contract. Check format requirements (E.164, ISO 8601). Inspect the errors[] array.',cat:'error'},
+  429:{title:'Too Many Requests',stage:'connect',reason:'Rate limit exceeded — too many requests sent in the allowed time window.',fix:'Implement exponential backoff with jitter. Respect Retry-After headers. Batch requests and cache responses.',cat:'warn'},
+  500:{title:'Internal Server Error',stage:'load',reason:'Unexpected server-side condition — bug, unhandled exception, or infrastructure failure in the target system.',fix:'This is a server-side error. Share the traceId with the API owner. Implement retry logic with backoff for transient 500s.',cat:'error'},
+  502:{title:'Bad Gateway',stage:'connect',reason:'An upstream proxy received an invalid response from the service it was trying to reach.',fix:'Check the health of the upstream service. Review load balancer and proxy configuration. Usually transient — retry.',cat:'error'},
+  503:{title:'Service Unavailable',stage:'connect',reason:'Server temporarily unable to handle requests due to overload, maintenance, or a dependent service being down.',fix:'Use the retryAfter value to delay retry. Verify the downstream service health. Implement circuit breaker patterns.',cat:'error'},
+  504:{title:'Gateway Timeout',stage:'connect',reason:'An upstream gateway did not receive a timely response from the downstream service.',fix:'Increase gateway timeout settings. Investigate the downstream service for bottlenecks. Consider async processing.',cat:'error'},
+};
+const INTEG_CODES = {
+  'INTEGRATION_FAILURE':{title:'Integration failure',stage:'transform',reason:'The connector between source and target encountered an unrecoverable error.',fix:'Audit connector config: field mappings, auth credentials, and target endpoint URLs.',cat:'error'},
+  'REQUIRED_FIELD_MISSING':{title:'Required field missing',stage:'transform',reason:'A mandatory field was absent from the source payload — the target system rejected the record.',fix:'Review the target API contract for required fields. Check field mapping config for missing source-to-target mappings.',cat:'error'},
+  'INVALID_FORMAT':{title:'Invalid field format',stage:'transform',reason:'A field value does not match the expected format (e.g. E.164 phone, ISO 8601 date, valid email).',fix:'Add a transformation step to normalize formats. Validate constraints at the source before forwarding.',cat:'error'},
+  'DUPLICATE_RECORD':{title:'Duplicate record',stage:'load',reason:'A record with identical unique key(s) already exists in the target system.',fix:'Use upsert instead of insert-only. Check for existence before creating. Use idempotency keys on retry.',cat:'warn'},
+  'MAPPING_ERROR':{title:'Field mapping error',stage:'transform',reason:'The integration layer could not map a source field — missing mapping definition or schema mismatch.',fix:'Update field mapping configuration. Ensure source and target schemas are in sync. Add defaults for optional fields.',cat:'error'},
+  'unauthorized':{title:'Auth failure',stage:'auth',reason:'Access token or API key missing, expired, or revoked.',fix:'Trigger a token refresh. Verify API keys are active. Check JWT exp, aud, iss claims.',cat:'error'},
+  'bad_token':{title:'Bad/expired token',stage:'auth',reason:'JWT or OAuth token explicitly rejected — expired, malformed, or issued for a different audience.',fix:'Discard token and request a new one via OAuth refresh flow. Verify token aud and iss claims.',cat:'error'},
+  'CONNECTION_TIMEOUT':{title:'Connection timeout',stage:'connect',reason:'The integration could not establish a connection to the target system within the allowed time.',fix:'Check network reachability, firewall rules, and DNS resolution. Increase connection timeout settings.',cat:'error'},
+};
+const AUTH_CODES = {
+  700082:{title:'Refresh token expired (AADSTS700082)',stage:'auth',reason:'Refresh token has expired due to inactivity — user has not used the app within the configured lifetime.',fix:'User must re-authenticate interactively. Redirect to authorization endpoint. Review token lifetime policy in Azure AD.',cat:'error'},
+  50076:{title:'MFA required (AADSTS50076)',stage:'auth',reason:'Conditional Access policy requires MFA. The current session does not satisfy the MFA requirement.',fix:'Redirect user through interactive login with MFA. Review Conditional Access policies in Azure AD.',cat:'error'},
+  50173:{title:'Fresh token required (AADSTS50173)',stage:'auth',reason:'Token is stale — user must re-authenticate with fresh credentials.',fix:'Force interactive login with prompt=login in the authorization URL.',cat:'error'},
+};
+
+// ─── DETECT ERRORS FROM PAYLOAD ────────────────────────────────────────────
+function detectErrors(obj) {
+  const issues = [];
+  const flat = flattenObj(obj);
+  const httpStatus = parseInt(flat['status']||flat['httpStatus']||flat['statusCode']||0);
+  const errorCode = flat['code']||flat['error']||flat['errorCode'];
+  const message = flat['message']||flat['error_description']||flat['detail']||flat['reason'];
+
+  if (httpStatus >= 400 && HTTP_CODES[httpStatus]) {
+    const info = HTTP_CODES[httpStatus];
+    issues.push({code:`HTTP ${httpStatus}`,title:info.title,stage:info.stage,reason:info.reason,fix:info.fix,message:message||null,path:'status / httpStatus',cat:info.cat,source:'payload'});
+  }
+  if (errorCode && INTEG_CODES[errorCode]) {
+    const info = INTEG_CODES[errorCode];
+    issues.push({code:errorCode,title:info.title,stage:info.stage,reason:info.reason,fix:info.fix,message:message||null,path:'code / error',cat:info.cat,source:'payload'});
+  }
+  const errsArr = flat['errors'];
+  if (Array.isArray(errsArr)) {
+    errsArr.forEach((e,i)=>{
+      const ec = e.errorCode||e.code||e.error;
+      if (ec && INTEG_CODES[ec]) {
+        const info = INTEG_CODES[ec];
+        issues.push({code:ec,title:info.title,stage:info.stage,reason:info.reason,fix:info.fix,message:e.message||null,path:`errors[${i}].errorCode`,cat:info.cat,source:'payload',field:e.field||null});
+      } else if (ec) {
+        issues.push({code:ec,title:'Unknown error code',stage:'transform',reason:'Not in standard catalog. Review the target API docs.',fix:'Search the target system\'s developer documentation for this code.',message:e.message||null,path:`errors[${i}].errorCode`,cat:'warn',source:'payload',field:e.field||null});
+      } else if (e.message) {
+        issues.push({code:'—',title:'Validation failure',stage:'transform',reason:e.message,fix:'Review field constraints in the target API contract.',message:null,path:`errors[${i}]`,cat:'warn',source:'payload',field:e.field||null});
+      }
+    });
+  }
+  const authCodes = flat['error_codes'];
+  if (Array.isArray(authCodes)) {
+    authCodes.forEach(c=>{
+      if (AUTH_CODES[c]) {
+        const info = AUTH_CODES[c];
+        issues.push({code:String(c),title:info.title,stage:info.stage,reason:info.reason,fix:info.fix,message:null,path:'error_codes[]',cat:info.cat,source:'payload'});
+      }
+    });
+  }
+  const suberr = flat['suberror'];
+  if (suberr && INTEG_CODES[suberr]) {
+    const info = INTEG_CODES[suberr];
+    issues.push({code:suberr,title:info.title,stage:info.stage,reason:info.reason,fix:info.fix,message:flat['hint']||null,path:'suberror',cat:info.cat,source:'payload'});
+  }
+  return issues;
+}
+
+// ─── PARSE LOGS ────────────────────────────────────────────────────────────
+function parseLogs(logText) {
+  if (!logText.trim()) return { lines:[], issues:[], failedStage:null };
+  const rawLines = logText.trim().split('\n');
+  const lines = [];
+  const issues = [];
+  let failedStage = null;
+
+  const STAGE_PATTERNS = [
+    /\[(AuthStep|Auth|Authentication)\]/i,
+    /\[(ConnectionStep|Connect|Connection)\]/i,
+    /\[(ExtractStep|Extract|Source)\]/i,
+    /\[(TransformStep|Transform|Mapping|Transformer)\]/i,
+    /\[(LoadStep|Load|Target|Sink)\]/i,
+    /\[(NotifyStep|Notify|Webhook|Callback)\]/i,
+    /"stage"\s*:\s*"([^"]+)"/i,
+    /stage[:\s]+([A-Za-z]+Step|[A-Za-z]+Stage)/i,
+    /at stage[:\s]+([A-Za-z]+)/i,
+  ];
+
+  const STAGE_MAP = {
+    auth:'auth', authentication:'auth', authstep:'auth',
+    connection:'connect', connect:'connect', connectionstep:'connect',
+    extract:'extract', extractstep:'extract', source:'extract',
+    transform:'transform', transformstep:'transform', mapping:'transform', transformer:'transform',
+    load:'load', loadstep:'load', target:'load', sink:'load',
+    notify:'notify', notifystep:'notify', webhook:'notify', callback:'notify',
+  };
+
+  rawLines.forEach((raw, idx) => {
+    const line = raw.trim();
+    if (!line) return;
+    let level = 'INFO', stage = null, isError = false, isWarn = false;
+
+    // Detect level
+    if (/\bERROR\b/i.test(line)) { level='ERROR'; isError=true; }
+    else if (/\bWARN(ING)?\b/i.test(line)) { level='WARN'; isWarn=true; }
+    else if (/\bDEBUG\b/i.test(line)) level='DEBUG';
+
+    // Try JSON parse
+    let parsed = null;
+    const jsonMatch = line.match(/(\{.*\})/);
+    if (jsonMatch) { try { parsed = JSON.parse(jsonMatch[1]); } catch(e) {} }
+    if (!parsed && line.startsWith('{')) { try { parsed = JSON.parse(line); } catch(e) {} }
+
+    if (parsed) {
+      if (parsed.level) level = parsed.level.toUpperCase();
+      isError = level === 'ERROR';
+      isWarn = level === 'WARN';
+      if (parsed.stage) {
+        const sk = parsed.stage.toLowerCase().replace(/[^a-z]/g,'');
+        stage = STAGE_MAP[sk] || parsed.stage;
+      }
+      if (parsed.failedStage) {
+        const fsk = parsed.failedStage.toLowerCase().replace(/[^a-z]/g,'');
+        failedStage = STAGE_MAP[fsk] || parsed.failedStage;
+      }
+      if (isError && parsed.errorCode && INTEG_CODES[parsed.errorCode]) {
+        const info = INTEG_CODES[parsed.errorCode];
+        issues.push({code:parsed.errorCode,title:info.title,stage:stage||info.stage,reason:info.reason,fix:info.fix,message:parsed.message||parsed.detail||null,path:parsed.field?`field: ${parsed.field}`:`line ${idx+1}`,cat:info.cat,source:'log',field:parsed.field||null,lineNum:idx+1});
+      } else if (isError && parsed.message) {
+        issues.push({code:parsed.errorCode||'LOG_ERROR',title:'Log error',stage:stage||'unknown',reason:parsed.message,fix:'Review the log context around this line for more detail.',message:parsed.detail||null,path:`line ${idx+1}`,cat:'error',source:'log',field:parsed.field||null,lineNum:idx+1});
+      }
+      if (parsed.httpStatus && HTTP_CODES[parsed.httpStatus]) {
+        const info = HTTP_CODES[parsed.httpStatus];
+        issues.push({code:`HTTP ${parsed.httpStatus}`,title:info.title,stage:stage||info.stage,reason:info.reason,fix:info.fix,message:parsed.message||null,path:`line ${idx+1}`,cat:info.cat,source:'log',lineNum:idx+1});
+      }
+    } else {
+      // Text log parsing
+      for (const pat of STAGE_PATTERNS) {
+        const m = line.match(pat);
+        if (m) {
+          const sk = (m[1]||'').toLowerCase().replace(/[^a-z]/g,'');
+          stage = STAGE_MAP[sk] || m[1];
+          break;
+        }
+      }
+
+      // Detect failedStage from "FAILED at stage: X" patterns
+      const failMatch = line.match(/FAILED at stage[:\s]+([A-Za-z]+)/i) ||
+                        line.match(/failedStage[:\s"]+([A-Za-z]+)/i);
+      if (failMatch) {
+        const fsk = failMatch[1].toLowerCase().replace(/[^a-z]/g,'');
+        failedStage = STAGE_MAP[fsk] || failMatch[1];
+      }
+
+      // Extract field mentions
+      const fieldMatch = line.match(/[Ff]ield\s+"([^"]+)"/);
+      const field = fieldMatch ? fieldMatch[1] : null;
+
+      // Extract error codes
+      for (const [code, info] of Object.entries(INTEG_CODES)) {
+        if (line.includes(code)) {
+          issues.push({code,title:info.title,stage:stage||info.stage,reason:info.reason,fix:info.fix,message:line,path:`line ${idx+1}`,cat:info.cat,source:'log',field,lineNum:idx+1});
+        }
+      }
+      // HTTP status in logs
+      const httpMatch = line.match(/\b(4\d{2}|5\d{2})\b/);
+      if (httpMatch && HTTP_CODES[parseInt(httpMatch[1])] && (isError||isWarn)) {
+        const info = HTTP_CODES[parseInt(httpMatch[1])];
+        issues.push({code:`HTTP ${httpMatch[1]}`,title:info.title,stage:stage||info.stage,reason:info.reason,fix:info.fix,message:line.substring(0,120),path:`line ${idx+1}`,cat:info.cat,source:'log',lineNum:idx+1});
+      }
+      // Generic error patterns without known code
+      if (isError && issues.filter(i=>i.lineNum===idx+1).length===0) {
+        issues.push({code:'LOG_ERROR',title:'Error detected in logs',stage:stage||'unknown',reason:line.substring(0,200),fix:'Investigate the surrounding log context for more detail.',message:null,path:`line ${idx+1}`,cat:'error',source:'log',field,lineNum:idx+1});
+      }
+    }
+
+    lines.push({raw:line,level,stage,isError,isWarn,lineNum:idx+1,parsed:!!parsed});
+  });
+
+  // Deduplicate issues
+  const seen = new Set();
+  const deduped = issues.filter(issue => {
+    const key = issue.code+issue.stage+issue.lineNum;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  return {lines, issues:deduped, failedStage};
+}
+
+// ─── BUILD PIPELINE HTML ───────────────────────────────────────────────────
+function buildPipeline(errorStages, failedStage) {
+  const stageStatus = {};
+  PIPELINE_STAGES.forEach(s => stageStatus[s.id] = 'unknown');
+
+  let reachedFailed = false;
+  PIPELINE_STAGES.forEach(s => {
+    if (failedStage && s.label.toLowerCase() === failedStage.toLowerCase()) reachedFailed = true;
+    if (errorStages.has(s.id)) {
+      stageStatus[s.id] = 'error';
+      reachedFailed = true;
+    } else if (!reachedFailed) {
+      stageStatus[s.id] = 'ok';
+    }
+  });
+
+  let html = `<div class="pipeline-wrap">
+    <div class="pipeline-title">Pipeline execution path</div>
+    <div class="pipeline">`;
+
+  PIPELINE_STAGES.forEach((s, i) => {
+    const status = stageStatus[s.id];
+    const boxClass = status === 'error' ? 'error-stage' : status === 'ok' ? 'ok-stage' : status === 'warn' ? 'active-stage' : 'unknown-stage';
+    const statusIcon = status === 'error' ? '✕' : status === 'ok' ? '✓' : status === 'warn' ? '!' : '?';
+    const statusClass = status === 'error' ? 'err' : status === 'ok' ? 'ok' : status === 'warn' ? 'warn' : 'skip';
+
+    html += `<div class="pipeline-stage">
+      <div class="stage-box ${boxClass}">
+        <span class="stage-status ${statusClass}">${statusIcon}</span>
+        <span class="stage-icon">${s.icon}</span>
+        <span class="stage-label">${s.label}</span>
+      </div>
+    </div>`;
+    if (i < PIPELINE_STAGES.length - 1) {
+      html += `<div class="pipeline-arrow">→</div>`;
+    }
+  });
+
+  html += `</div></div>`;
+  return html;
+}
+
+// ─── SYNTAX HIGHLIGHT ──────────────────────────────────────────────────────
+function syntaxHighlight(json) {
+  const errTerms = /error|fail|invalid|missing|timeout|unavailable|unauthorized|forbidden|bad|rejected|expired/i;
+  return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(\.\d+)?([eE][+-]?\d+)?)/g, m => {
+    if (/^"/.test(m)) {
+      if (/:$/.test(m)) return `<span class="jk">${m}</span>`;
+      if (errTerms.test(m.slice(1,-1))) return `<span class="jerr">${m}</span>`;
+      return `<span class="js">${m}</span>`;
+    }
+    if (/null/.test(m)) return `<span class="jnull">${m}</span>`;
+    if (/true|false/.test(m)) return `<span class="jb">${m}</span>`;
+    const num = parseInt(m);
+    if (num >= 400 && num < 600) return `<span class="jerr">${m}</span>`;
+    return `<span class="jn">${m}</span>`;
+  });
+}
+
+// ─── HIGHLIGHT LOG LINE ────────────────────────────────────────────────────
+function highlightLogLine(text) {
+  return text
+    .replace(/\b(ERROR|FAILED|Exception|NullPointer|INTEGRATION_FAILURE|REQUIRED_FIELD_MISSING|INVALID_FORMAT)\b/g, '<span class="highlight-err">$1</span>')
+    .replace(/\b(WARN|WARNING|INVALID|MISSING)\b/g, '<span class="highlight-warn">$1</span>')
+    .replace(/\[(AuthStep|ConnectionStep|ExtractStep|TransformStep|LoadStep|NotifyStep|Auth|Transform|Load|Extract|Connect|Notify|Pipeline)\]/gi, '<span class="highlight-stage">[$1]</span>')
+    .replace(/"(stage|failedStage)"\s*:\s*"([^"]+)"/g, '"<span class="highlight-stage">$1</span>":"$2"')
+    .replace(/"field"\s*:\s*"([^"]+)"/g, '"field":"<span class="highlight-field">$1</span>"')
+    .replace(/[Ff]ield\s+"([^"]+)"/g, 'Field "<span class="highlight-field">$1</span>"');
+}
+
+function escHtml(s) {
+  if (s===null||s===undefined) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function copyText(btn, text) {
+  navigator.clipboard && navigator.clipboard.writeText(text).then(()=>{
+    btn.textContent='Copied!'; btn.classList.add('copied');
+    setTimeout(()=>{btn.textContent='Copy JSON';btn.classList.remove('copied');},2000);
+  });
+}
+
+// ─── MAIN ANALYZE ──────────────────────────────────────────────────────────
+function analyze() {
+  const rawPayload = document.getElementById('payloadInput').value.trim();
+  const rawLog = document.getElementById('logInput').value.trim();
+  if (!rawPayload && !rawLog) return;
+
+  document.getElementById('placeholderState').style.display = 'none';
+  const content = document.getElementById('outputContent');
+  content.style.display = 'block';
+  content.innerHTML = '<div class="analyzing"><div class="spinner"></div><span>Analyzing pipeline...</span></div>';
+
+  setTimeout(() => {
+    // Process payload
+    let parsed = null, parseError = null, unescapeSteps = [];
+    if (rawPayload) {
+      const {final, steps} = unescapePayload(rawPayload);
+      unescapeSteps = steps;
+      try { parsed = JSON.parse(final); currentJSON = JSON.stringify(parsed, null, 2); }
+      catch(e) { parseError = e.message; currentJSON = final; }
+    }
+
+    const payloadIssues = parsed ? detectErrors(parsed) : [];
+
+    // Process logs
+    const {lines: logLines, issues: logIssues, failedStage} = parseLogs(rawLog);
+
+    // Merge & deduplicate issues
+    const allIssues = [...payloadIssues];
+    logIssues.forEach(li => {
+      const dup = allIssues.find(pi => pi.code === li.code && pi.stage === li.stage);
+      if (!dup) allIssues.push(li);
+    });
+
+    const errorCount = allIssues.filter(i=>i.cat==='error').length;
+    const warnCount = allIssues.filter(i=>i.cat==='warn').length;
+
+    // Build error stage set
+    const errorStages = new Set(allIssues.map(i=>i.stage));
+
+    // Detect primary failure stage
+    const primaryIssue = allIssues.find(i=>i.cat==='error') || allIssues[0];
+    const primaryStage = failedStage
+      ? PIPELINE_STAGES.find(s=>s.label.toLowerCase()===failedStage.toLowerCase())
+      : primaryIssue
+        ? PIPELINE_STAGES.find(s=>s.id===primaryIssue.stage)
+        : null;
+
+    const size = rawPayload ? new Blob([rawPayload]).size : 0;
+    const fieldCount = parsed ? Object.keys(flattenObj(parsed)).length : 0;
+
+    // Tabs definition
+    const hasPipeline = allIssues.length > 0 || logLines.length > 0;
+    const hasLogs = logLines.length > 0;
+    const hasPayload = !!parsed;
+
+    const errBadge = allIssues.length > 0
+      ? (errorCount > 0 ? `<span class="tab-badge">${allIssues.length}</span>` : `<span class="tab-badge warn">${allIssues.length}</span>`)
+      : `<span class="tab-badge ok">✓</span>`;
+
+    let html = `<div class="tab-bar">
+      <button class="tab active" onclick="switchTab(this,'tab-errors')">Errors & Root Cause ${errBadge}</button>
+      ${hasPipeline ? `<button class="tab" onclick="switchTab(this,'tab-pipeline')">Pipeline Map</button>` : ''}
+      ${hasLogs ? `<button class="tab" onclick="switchTab(this,'tab-logs')">Log Analysis <span class="tab-badge warn">${logLines.length}</span></button>` : ''}
+      ${hasPayload ? `<button class="tab" onclick="switchTab(this,'tab-json')">Formatted JSON</button>` : ''}
+      <button class="tab" onclick="switchTab(this,'tab-meta')">Metadata</button>
+    </div>`;
+
+    // ── TAB: ERRORS ──
+    html += `<div id="tab-errors" class="tab-content active">`;
+
+    // Failure pinpoint box
+    if (primaryStage && allIssues.length > 0) {
+      const stageInfo = PIPELINE_STAGES.find(s=>s.id===primaryStage.id) || primaryStage;
+      const sources = [...new Set(allIssues.map(i=>i.source))].join(' + ');
+      const fields = allIssues.filter(i=>i.field).map(i=>i.field);
+      html += `<div class="failure-pinpoint">
+        <div class="failure-pinpoint-hdr">
+          <div class="pin-dot"></div>
+          <div class="pin-title">Failure pinpointed</div>
+          <div class="pin-stage-badge">${stageInfo.icon} ${stageInfo.label} Stage</div>
+        </div>
+        <div class="pin-grid">
+          <div class="pin-cell">
+            <div class="pin-cell-label">Failed stage</div>
+            <div class="pin-cell-val red">${stageInfo.icon} ${stageInfo.label}</div>
+          </div>
+          <div class="pin-cell">
+            <div class="pin-cell-label">Detected from</div>
+            <div class="pin-cell-val">${sources}</div>
+          </div>
+          <div class="pin-cell">
+            <div class="pin-cell-label">Total issues</div>
+            <div class="pin-cell-val amber">${errorCount} error${errorCount!==1?'s':''}, ${warnCount} warning${warnCount!==1?'s':''}</div>
+          </div>
+          ${fields.length > 0 ? `<div class="pin-cell"><div class="pin-cell-label">Affected fields</div><div class="pin-cell-val" style="font-size:11px;color:var(--teal)">${fields.slice(0,3).map(f=>escHtml(f)).join('<br>')}</div></div>` : ''}
+        </div>
+      </div>`;
+    }
+
+    if (parseError) {
+      html += `<div class="parse-error"><div class="parse-error-title">JSON parse failed</div><div>${escHtml(parseError)}</div><div style="margin-top:8px;font-size:11px;color:var(--text3)">Check for unescaped quotes, trailing commas, or truncated payload.</div></div>`;
+    }
+
+    if (allIssues.length === 0 && !parseError) {
+      html += `<div class="success-banner"><div class="dot-pulse"></div>No known error codes or failure indicators detected.</div>`;
+    }
+
+    allIssues.forEach(issue => {
+      const isErr = issue.cat === 'error';
+      const stageInfo = PIPELINE_STAGES.find(s=>s.id===issue.stage);
+      const stageLabel = stageInfo ? `${stageInfo.icon} ${stageInfo.label}` : issue.stage;
+      html += `<div class="${isErr?'error-card':'warn-card'}">
+        <div class="card-top">
+          <span class="code-badge ${isErr?'err':'warn'}">${escHtml(issue.code)}</span>
+          <span class="card-title">${escHtml(issue.title)}</span>
+          <span class="stage-tag ${isErr?'err':'warn'}">${stageLabel}</span>
+          <span class="path-tag">${escHtml(issue.path)}</span>
+          ${issue.source==='log'?`<span class="path-tag" style="color:var(--purple);border-color:var(--purple-border)">log</span>`:''}
+        </div>
+        ${issue.field?`<div class="card-msg"><strong>Field:</strong> <span style="color:var(--teal);font-family:var(--mono)">${escHtml(issue.field)}</span></div>`:''}
+        ${issue.message?`<div class="card-msg"><strong>Message:</strong> ${escHtml(issue.message)}</div>`:''}
+        <div class="reason-box ${isErr?'':'warn-box'}"><strong>Root cause:</strong> ${escHtml(issue.reason)}</div>
+        ${issue.fix?`<div class="fix-box">${escHtml(issue.fix)}</div>`:''}
+      </div>`;
+    });
+
+    html += `</div>`;
+
+    // ── TAB: PIPELINE ──
+    if (hasPipeline) {
+      html += `<div id="tab-pipeline" class="tab-content">`;
+      html += buildPipeline(errorStages, failedStage || (primaryStage ? primaryStage.label : null));
+
+      // Stage breakdown
+      html += `<div style="padding:0 18px 18px;">
+        <div class="section-hdr" style="margin-bottom:10px;"><div class="section-hdr-title">Stage breakdown</div></div>`;
+
+      PIPELINE_STAGES.forEach(s => {
+        const stageIssues = allIssues.filter(i=>i.id===s.id||i.stage===s.id);
+        const isFailed = errorStages.has(s.id);
+        const isOk = !isFailed && (primaryStage && PIPELINE_STAGES.findIndex(p=>p.id===primaryStage.id) > PIPELINE_STAGES.findIndex(p=>p.id===s.id));
+        const statusColor = isFailed ? 'var(--red)' : isOk ? 'var(--green)' : 'var(--text3)';
+        const statusText = isFailed ? 'FAILED' : isOk ? 'OK' : '—';
+        html += `<div style="display:flex;align-items:center;gap:12px;padding:9px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;margin-bottom:6px;">
+          <span style="font-size:16px">${s.icon}</span>
+          <span style="font-family:var(--sans);font-size:12px;font-weight:600;color:var(--text);min-width:90px;">${s.label}</span>
+          <span style="font-size:10px;font-weight:700;color:${statusColor};font-family:var(--sans);min-width:50px;">${statusText}</span>
+          <span style="font-size:11px;color:var(--text3);">${isFailed ? allIssues.filter(i=>i.stage===s.id).map(i=>escHtml(i.code)).join(', ') : isOk ? 'Passed' : 'Not reached / no data'}</span>
+        </div>`;
+      });
+
+      html += `</div></div>`;
+    }
+
+    // ── TAB: LOGS ──
+    if (hasLogs) {
+      html += `<div id="tab-logs" class="tab-content">
+        <div class="section-hdr"><div class="section-hdr-title">${logLines.length} log lines parsed</div></div>
+        <div class="log-lines">`;
+      logLines.forEach(line => {
+        const cls = line.isError ? 'log-error' : line.isWarn ? 'log-warn' : line.stage ? 'log-highlight' : '';
+        html += `<div class="log-line ${cls}">
+          <span class="log-lnum">${line.lineNum}</span>
+          <span class="log-level ${line.level}">${line.level}</span>
+          <span class="log-text">${highlightLogLine(escHtml(line.raw))}</span>
+        </div>`;
+      });
+      html += `</div></div>`;
+    }
+
+    // ── TAB: JSON ──
+    if (hasPayload) {
+      html += `<div id="tab-json" class="tab-content">
+        <div class="section-hdr">
+          <div class="section-hdr-title">Formatted payload</div>
+          <button class="copy-btn" onclick="copyText(this, currentJSON)">Copy JSON</button>
+        </div>
+        <div class="json-view">${syntaxHighlight(escHtml(currentJSON))}</div>
+      </div>`;
+    }
+
+    // ── TAB: META ──
+    const flat = parsed ? flattenObj(parsed) : {};
+    html += `<div id="tab-meta" class="tab-content">
+      <div class="meta-grid">
+        <div class="meta-card"><div class="meta-label">Parse status</div><div class="meta-val ${parseError?'err':'ok'}">${parseError?'Failed':'Valid'}</div></div>
+        <div class="meta-card"><div class="meta-label">Payload size</div><div class="meta-val">${size<1024?size+' B':(size/1024).toFixed(1)+' KB'}</div></div>
+        <div class="meta-card"><div class="meta-label">Fields (flat)</div><div class="meta-val">${fieldCount||'—'}</div></div>
+        <div class="meta-card"><div class="meta-label">Log lines</div><div class="meta-val">${logLines.length||'—'}</div></div>
+        <div class="meta-card"><div class="meta-label">Total issues</div><div class="meta-val ${allIssues.length>0?(errorCount>0?'err':'warn'):'ok'}">${allIssues.length}</div></div>
+        <div class="meta-card"><div class="meta-label">Errors</div><div class="meta-val ${errorCount>0?'err':''}">${errorCount}</div></div>
+        <div class="meta-card"><div class="meta-label">Warnings</div><div class="meta-val ${warnCount>0?'warn':''}">${warnCount}</div></div>
+        <div class="meta-card"><div class="meta-label">Failed stage</div><div class="meta-val ${primaryStage?'err':''}" style="font-size:13px">${primaryStage?primaryStage.label:'—'}</div></div>
+      </div>
+      ${flat['traceId']||flat['trace_id']?`<div class="step-item" style="margin-bottom:6px"><div class="step-num" style="border-radius:6px;width:auto;padding:0 8px;font-size:9px;letter-spacing:0.04em">traceId</div><div style="font-size:11px;color:var(--text3);font-family:var(--mono)">${escHtml(flat['traceId']||flat['trace_id'])}</div></div>`:''}
+      ${flat['requestId']?`<div class="step-item" style="margin-bottom:6px"><div class="step-num" style="border-radius:6px;width:auto;padding:0 8px;font-size:9px">reqId</div><div style="font-size:11px;color:var(--text3);font-family:var(--mono)">${escHtml(flat['requestId'])}</div></div>`:''}
+      ${flat['correlationId']?`<div class="step-item" style="margin-bottom:6px"><div class="step-num" style="border-radius:6px;width:auto;padding:0 8px;font-size:9px">corrId</div><div style="font-size:11px;color:var(--text3);font-family:var(--mono)">${escHtml(flat['correlationId'])}</div></div>`:''}
+      ${unescapeSteps.length>0?`<div style="margin-top:16px;"><div class="section-hdr"><div class="section-hdr-title">Unescape pipeline (${unescapeSteps.length} steps)</div></div><div class="steps-list">${unescapeSteps.map((s,i)=>`<div class="step-item"><div class="step-num">${i+1}</div><div class="step-text"><strong style="color:var(--text)">${s.label}</strong><br><span style="color:var(--text3);font-size:11px">${s.detail}</span></div></div>`).join('')}</div></div>`:''}
+    </div>`;
+
+    content.innerHTML = html;
+  }, 220);
+}
+
+function switchTab(btn, tabId) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  const tab = document.getElementById(tabId);
+  if (tab) tab.classList.add('active');
+}
+
+document.addEventListener('keydown', e => { if ((e.ctrlKey||e.metaKey)&&e.key==='Enter') analyze(); });
+</script>
+</body>
+</html>
